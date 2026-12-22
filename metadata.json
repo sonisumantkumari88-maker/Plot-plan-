@@ -1,0 +1,6 @@
+{
+  "name": "PlotPlan",
+  "description": "Adaptive AI student planner with dynamic rescheduling, IRL pocket notebook orders with UPI verification, custom themes, and private accountability.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

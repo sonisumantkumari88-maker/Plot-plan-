@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-plotplan-310ed7d6-5802-4c3d-b737-fe4eda6fc531</string>
+    <string name="recaptcha_site_key" translatable="false">6LcLPk4uAAAAAGz9y6hZVtS1A7olvJ_Vhv-1Us0V</string>
+</resources>

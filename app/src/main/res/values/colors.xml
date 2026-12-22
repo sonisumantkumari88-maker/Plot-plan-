@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="plotplan_obsidian">#FF0B0F17</color>
+    <color name="plotplan_emerald">#FF10B981</color>
+    <color name="plotplan_cyan">#FF00D4FF</color>
+    <color name="plotplan_amethyst">#FFA855F7</color>
+    <color name="plotplan_platinum">#FF67E8F9</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

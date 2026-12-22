@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'sonisumantkumari88@gmail.com' &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTier(tier) {
+      return tier in ['FREE', 'AMETHYST', 'PLATINUM', 'EMERALD'];
+    }
+
+    function isValidTheme(theme) {
+      return theme in ['EMERALD_CYBER', 'AMETHYST_GLOW', 'PLATINUM_ICE'];
+    }
+
+    function isValidEnergy(energy) {
+      return energy in ['LOW', 'MEDIUM', 'HIGH'];
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['FIXED', 'STUDY', 'DEEP_WORK', 'BREAK', 'HABIT', 'WORKOUT'];
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidPaymentConfig(data) {
+      return data.keys().hasAll(['upiPhone', 'upiId', 'merchantName', 'qrImageBase64', 'irlDeliveryText', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['upiPhone', 'upiId', 'merchantName', 'qrImageBase64', 'irlDeliveryText', 'updatedBy', 'updatedAt']) &&
+        data.upiPhone is string && data.upiPhone.size() >= 6 && data.upiPhone.size() <= 20 &&
+        data.upiId is string && data.upiId.size() <= 100 &&
+        data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 60 &&
+        data.qrImageBase64 is string && data.qrImageBase64.size() <= 450000 &&
+        data.irlDeliveryText is string && data.irlDeliveryText.size() >= 1 && data.irlDeliveryText.size() <= 160 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'handle', 'activeTier', 'selectedTheme', 'streakDays', 'level', 'completedToday', 'totalToday', 'energyLevel', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'handle', 'bio', 'activeTier', 'selectedTheme', 'streakDays', 'level', 'completedToday', 'totalToday', 'energyLevel', 'fixedHoursText', 'dailyGoalsText', 'irlNotebookCode', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 30 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 200)) &&
+        isValidTier(data.activeTier) &&
+        isValidTheme(data.selectedTheme) &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.level is int && data.level >= 1 && data.level <= 1000 &&
+        data.completedToday is int && data.completedToday >= 0 && data.completedToday <= 200 &&
+        data.totalToday is int && data.totalToday >= 0 && data.totalToday <= 200 &&
+        isValidEnergy(data.energyLevel) &&
+        (!('fixedHoursText' in data) || (data.fixedHoursText is string && data.fixedHoursText.size() <= 500)) &&
+        (!('dailyGoalsText' in data) || (data.dailyGoalsText is string && data.dailyGoalsText.size() <= 600)) &&
+        (!('irlNotebookCode' in data) || (data.irlNotebookCode is string && data.irlNotebookCode.size() <= 40)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScheduleBlock(data, ownerUid) {
+      return data.keys().hasAll(['userId', 'title', 'startTime', 'endTime', 'category', 'energyTag', 'completed', 'aiGenerated', 'orderIndex', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'startTime', 'endTime', 'category', 'energyTag', 'completed', 'aiGenerated', 'notes', 'orderIndex', 'createdAt', 'updatedAt']) &&
+        data.userId == ownerUid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 10 &&
+        data.endTime is string && data.endTime.size() >= 4 && data.endTime.size() <= 10 &&
+        isValidCategory(data.category) &&
+        isValidEnergy(data.energyTag) &&
+        data.completed is bool &&
+        data.aiGenerated is bool &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 500 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFriendLink(data, ownerUid) {
+      return data.keys().hasAll(['userId', 'friendUid', 'friendHandle', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'friendUid', 'friendHandle', 'createdAt']) &&
+        data.userId == ownerUid &&
+        data.friendUid is string && data.friendUid.size() >= 1 && data.friendUid.size() <= 128 &&
+        data.friendHandle is string && data.friendHandle.size() >= 2 && data.friendHandle.size() <= 30 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['userId', 'handle', 'displayName', 'activeTier', 'selectedTheme', 'streakDays', 'level', 'completedToday', 'totalToday', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'handle', 'displayName', 'bio', 'activeTier', 'selectedTheme', 'streakDays', 'level', 'completedToday', 'totalToday', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 30 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 200)) &&
+        isValidTier(data.activeTier) &&
+        isValidTheme(data.selectedTheme) &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.level is int && data.level >= 1 && data.level <= 1000 &&
+        data.completedToday is int && data.completedToday >= 0 && data.completedToday <= 200 &&
+        data.totalToday is int && data.totalToday >= 0 && data.totalToday <= 200 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPaymentOrder(data) {
+      return data.keys().hasAll(['userId', 'buyerName', 'buyerEmail', 'itemType', 'itemCode', 'itemName', 'amountInr', 'upiPhoneUsed', 'screenshotBase64', 'status', 'deliveryEtaText', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'buyerName', 'buyerEmail', 'itemType', 'itemCode', 'itemName', 'amountInr', 'upiPhoneUsed', 'utrReference', 'screenshotBase64', 'shippingName', 'shippingPhone', 'shippingAddress', 'shippingPincode', 'status', 'deliveryEtaText', 'adminNote', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80 &&
+        data.buyerEmail is string && data.buyerEmail.size() >= 3 && data.buyerEmail.size() <= 120 &&
+        data.itemType in ['TIER', 'IRL_PLANNER'] &&
+        data.itemCode in ['AMETHYST', 'PLATINUM', 'EMERALD', 'IRL_NOTEBOOK'] &&
+        data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 80 &&
+        data.amountInr is int && data.amountInr >= 1 && data.amountInr <= 100000 &&
+        data.upiPhoneUsed is string && data.upiPhoneUsed.size() >= 6 && data.upiPhoneUsed.size() <= 20 &&
+        (!('utrReference' in data) || (data.utrReference is string && data.utrReference.size() <= 60)) &&
+        data.screenshotBase64 is string && data.screenshotBase64.size() >= 20 && data.screenshotBase64.size() <= 550000 &&
+        (!('shippingName' in data) || (data.shippingName is string && data.shippingName.size() <= 80)) &&
+        (!('shippingPhone' in data) || (data.shippingPhone is string && data.shippingPhone.size() <= 20)) &&
+        (!('shippingAddress' in data) || (data.shippingAddress is string && data.shippingAddress.size() <= 300)) &&
+        (!('shippingPincode' in data) || (data.shippingPincode is string && data.shippingPincode.size() <= 12)) &&
+        data.status in ['PENDING_VERIFICATION', 'CONFIRMED', 'DISPATCHED', 'DELIVERED', 'REJECTED'] &&
+        data.deliveryEtaText is string && data.deliveryEtaText.size() >= 1 && data.deliveryEtaText.size() <= 120 &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 250)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminNotification(data) {
+      return data.keys().hasAll(['orderId', 'buyerUserId', 'buyerName', 'itemType', 'title', 'message', 'amountInr', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['orderId', 'buyerUserId', 'buyerName', 'itemType', 'title', 'message', 'amountInr', 'read', 'createdAt']) &&
+        data.orderId is string && isValidId(data.orderId) &&
+        data.buyerUserId is string && data.buyerUserId.size() >= 1 && data.buyerUserId.size() <= 128 &&
+        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80 &&
+        data.itemType in ['TIER', 'IRL_PLANNER'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 300 &&
+        data.amountInr is int && data.amountInr >= 1 && data.amountInr <= 100000 &&
+        data.read is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, write: if false;
+    }
+
+    // Dynamic payment QR & UPI phone config: readable by signed-in users, editable ONLY by Creator Admin
+    match /appConfig/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && configId == 'payment';
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+                               isValidId(configId) &&
+                               configId == 'payment' &&
+                               isValidPaymentConfig(incoming()) &&
+                               incoming().updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // Private User Profiles & Nested Private Subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       (incoming().activeTier == 'FREE' || isAdmin());
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['activeTier', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                           incoming().activeTier == existing().activeTier &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'handle', 'bio', 'selectedTheme',
+                             'streakDays', 'level', 'completedToday', 'totalToday',
+                             'energyLevel', 'fixedHoursText', 'dailyGoalsText',
+                             'irlNotebookCode', 'updatedAt'
+                           ]))
+                       );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Strictly private daily schedule blocks
+      match /blocks/{blockId} {
+        allow get: if isValidId(userId) && isValidId(blockId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(blockId) &&
+                         isValidScheduleBlock(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(blockId) &&
+                         isValidScheduleBlock(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'startTime', 'endTime', 'category',
+                           'energyTag', 'completed', 'aiGenerated', 'notes',
+                           'orderIndex', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(blockId);
+      }
+
+      // Strictly private friend list links
+      match /friends/{friendUid} {
+        allow get: if isValidId(userId) && isValidId(friendUid) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(friendUid) &&
+                         isValidFriendLink(incoming(), userId) &&
+                         incoming().friendUid == friendUid;
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(friendUid);
+      }
+    }
+
+    // Privacy-safe public accountability cards (zero PII, zero private tasks)
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.handle is string;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       (incoming().activeTier == 'FREE' || isAdmin());
+
+      allow update: if isValidId(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == existing().userId && (
+                         (isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['activeTier', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                           incoming().activeTier == existing().activeTier &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'handle', 'displayName', 'bio', 'selectedTheme',
+                             'streakDays', 'level', 'completedToday', 'totalToday', 'updatedAt'
+                           ]))
+                       );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Paid Tier & IRL Planner UPI Verification Orders
+    match /paymentOrders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidPaymentOrder(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING_VERIFICATION';
+
+      allow update: if isAdmin() &&
+                       isValidId(orderId) &&
+                       isValidPaymentOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'deliveryEtaText', 'adminNote', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Creator Real-Time Order Notifications
+    match /adminNotifications/{notifId} {
+      allow get: if isAdmin() && isValidId(notifId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       isValidAdminNotification(incoming()) &&
+                       incoming().buyerUserId == request.auth.uid &&
+                       incoming().read == false;
+
+      allow update: if isAdmin() &&
+                       isValidId(notifId) &&
+                       isValidAdminNotification(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+  }
+}

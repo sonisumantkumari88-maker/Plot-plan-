@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">PlotPlan</string>
+    <string name="tagline">Plot It. Not Procrastinate.</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_ai">AI Chat</string>
+    <string name="nav_plans">Plans</string>
+    <string name="nav_friends">Friends</string>
+    <string name="nav_profile">Profile</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="default_upi_phone">9899999228</string>
+    <string name="irl_delivery_policy">Orders are placed and delivered in 7–10 days after confirming payment.</string>
+    <string name="payment_screenshot_required">Please upload a payment screenshot for verification before submitting.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="notif_channel_orders">Order Alerts</string>
+    <string name="notif_channel_orders_desc">Alerts when a buyer purchases the IRL Planner or a paid tier.</string>
+</resources>
